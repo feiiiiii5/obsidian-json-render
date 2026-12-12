@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { defineComponent } from '../define-component';
 import { ToggleGroup as ToggleGroupPrimitive, ToggleGroupItem } from '../ui/toggle-group';
 
+type ToggleValue = string | string[];
+
 export const ToggleGroup = defineComponent({
   props: z.object({
     items: z.array(
@@ -13,31 +15,34 @@ export const ToggleGroup = defineComponent({
       }),
     ),
     type: z.enum(['single', 'multiple']).nullable(),
-    value: z.string().nullable(),
+    value: z.union([z.string(), z.array(z.string())]).nullable(),
   }),
   events: ['change'],
   description:
-    "Group of toggle buttons. Type 'single' (default) or 'multiple'. Use { $bindState } on value.",
+    "Group of toggle buttons. Bind value with { $bindState }: a string for 'single' (default), an array of strings for 'multiple'.",
   render: ({ props, bindings, emit }) => {
     const type = props.type ?? 'single';
     const items = props.items ?? [];
-    const [boundValue, setBoundValue] = useBoundProp<string>(
-      props.value as string | undefined,
+    const [boundValue, setBoundValue] = useBoundProp<ToggleValue>(
+      props.value ?? undefined,
       bindings?.value,
     );
-    const [localValue, setLocalValue] = useState(items[0]?.value ?? '');
+    const first = items[0]?.value ?? '';
+    const [localValue, setLocalValue] = useState<ToggleValue>(
+      type === 'multiple' ? (first ? [first] : []) : first,
+    );
     const isBound = !!bindings?.value;
-    const value = isBound ? (boundValue ?? '') : localValue;
+    const value = isBound ? boundValue : localValue;
     const setValue = isBound ? setBoundValue : setLocalValue;
 
     if (type === 'multiple') {
-      const selected = value ? value.split(',').filter(Boolean) : [];
+      const selected = Array.isArray(value) ? value : [];
       return (
         <ToggleGroupPrimitive
           type="multiple"
           value={selected}
           onValueChange={(v) => {
-            setValue(v.join(','));
+            setValue(v);
             emit('change');
           }}
         >
@@ -53,7 +58,7 @@ export const ToggleGroup = defineComponent({
     return (
       <ToggleGroupPrimitive
         type="single"
-        value={value}
+        value={typeof value === 'string' ? value : ''}
         onValueChange={(v) => {
           if (v) {
             setValue(v);

@@ -188,3 +188,40 @@ describe('registry', () => {
     expect(html).toContain('>Beta</span>');
   });
 });
+
+test.each([
+  [['x,y'], ['Comma']],
+  [
+    ['x', 'y'],
+    ['X', 'Y'],
+  ],
+  [[''], ['Empty']],
+  [[], []],
+])('round-trips multiple ToggleGroup values %j', (value, pressed) => {
+  const html = render({
+    root: 'group',
+    state: { value },
+    elements: {
+      group: {
+        type: 'ToggleGroup',
+        props: {
+          type: 'multiple',
+          value: { $bindState: '/value' },
+          items: [
+            { label: 'Comma', value: 'x,y' },
+            { label: 'X', value: 'x' },
+            { label: 'Y', value: 'y' },
+            { label: 'Empty', value: '' },
+          ],
+        },
+      },
+    },
+  });
+  const buttons = [...html.matchAll(/<button\b([^>]*)>([^<]*)<\/button>/g)];
+  expect(buttons).toHaveLength(4);
+  expect(
+    buttons
+      .filter(([, attrs]) => attrs?.includes('aria-pressed="true"'))
+      .map(([, , label]) => label),
+  ).toEqual(pressed);
+});
